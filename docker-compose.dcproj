@@ -1,12 +1,11 @@
-﻿
-<Project ToolsVersion="15.0" Sdk="Microsoft.Docker.Sdk">
+﻿<Project ToolsVersion="15.0" Sdk="Microsoft.Docker.Sdk">
   <PropertyGroup Label="Globals">
     <ProjectVersion>2.1</ProjectVersion>
     <DockerTargetOS>Linux</DockerTargetOS>
     <DockerPublishLocally>False</DockerPublishLocally>
     <ProjectGuid>81dded9d-158b-e303-5f62-77a2896d2a5a</ProjectGuid>
     <DockerLaunchAction>LaunchBrowser</DockerLaunchAction>
-	<DockerLaunchUrl>{Scheme}://localhost:{ServicePort}/account</DockerLaunchUrl>
+    <DockerLaunchUrl>{Scheme}://localhost:{ServicePort}/account</DockerLaunchUrl>
     <DockerServiceName>utilitypaymentjournal</DockerServiceName>
     <UserSecretsId>4e519ab7-2128-493c-93ec-f74fd2648330</UserSecretsId>
   </PropertyGroup>
@@ -16,5 +15,6 @@
     </None>
     <None Include="docker-compose.yml" />
     <None Include=".dockerignore" />
+    <None Include="prometheus.yml" />
   </ItemGroup>
 </Project>

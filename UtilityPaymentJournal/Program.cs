@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using OpenTelemetry.Metrics;
 using Serilog;
 using System.Globalization;
 using System.Net;
@@ -48,6 +49,16 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
     options.SupportedCultures = supportedCultures;
     options.SupportedUICultures = supportedCultures;
 });
+#endregion
+
+#region МОНИТОРИНГ И МЕТРИКИ (OpenTelemetry)
+
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(metrics => metrics
+        .AddRuntimeInstrumentation() // Метрики GC, памяти кучи, потоков и исключений
+        .AddMeter("Npgsql")   // Метрики запросов и пула подключений PostgreSQL
+        .AddPrometheusExporter());   // Подготовка эндпоинта /metrics для Prometheus
+
 #endregion
 
 #region РЕГИСТРАЦИЯ ОБРАБОТКИ ОШИБОК (Exception Handling)
@@ -415,7 +426,7 @@ if (app.Environment.IsDevelopment())
 app.UseRequestLocalization();
 
 // Автоматически перенаправляет все незащищенные HTTP-запросы на безопасный протокол HTTPS
-app.UseHttpsRedirection();
+//app.UseHttpsRedirection();
 
 // Разрешаем раздачу статических файлов (CSS, JS, картинки) из папки wwwroot для Razor-страниц
 app.UseStaticFiles();
@@ -432,6 +443,9 @@ app.UseAuthorization();  // 2. Авторизация: Проверяем, КАКИЕ права и роли есть у
 // Метод .AllowAnonymous() строго необходим, чтобы этот файл открывался без ввода логина и пароля.
 // Если его не написать, наша глобальная защита заблокирует этот JSON, и сам интерфейс Swagger просто не загрузится.
 app.MapSwagger("/swagger/{documentName}/swagger.json").AllowAnonymous();
+
+// Открывает адрес /metrics для сбора данных Prometheus
+app.MapPrometheusScrapingEndpoint().AllowAnonymous();
 
 // МОНИТОРИНГ И ЛОГИРОВАНИЕ
 // Подключаем наше кастомное Middleware для обогащения логов.
