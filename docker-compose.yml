@@ -55,7 +55,22 @@ services:
       interval: 3s
       timeout: 3s
       retries: 5
-      
+    
+  redis_insight:
+    image: redis/redisinsight:latest
+    container_name: utility_journal_redis_insight
+    restart: always
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "${REDIS_INSIGHT_PORT}:5540"
+    environment:
+      - RI_ACCEPT_TERMS_AND_CONDITIONS=true
+      - RI_REDIS_HOST=${REDIS_HOST}
+      - RI_REDIS_PORT=6379
+      - RI_REDIS_ALIAS=UtilityJournal-Redis    
+
   postgres_exporter:
     image: prometheuscommunity/postgres-exporter:latest
     container_name: postgres_exporter
