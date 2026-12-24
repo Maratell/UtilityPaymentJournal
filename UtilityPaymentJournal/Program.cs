@@ -15,6 +15,7 @@ builder.Services
     .AddApplicationPipeline()
     .AddCurrentUserContext()
     .AddDatabase(builder.Configuration)
+    .AddRedisCaching(builder.Configuration)
     .AddCustomAuth()
     .AddSwaggerDocumentation()
     .AddFeatureModules(builder.Configuration);

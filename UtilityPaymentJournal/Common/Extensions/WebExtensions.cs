@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using System.Text.Json;
 using UtilityPaymentJournal.Common.Constants;
+using UtilityPaymentJournal.Common.Interfaces;
 using UtilityPaymentJournal.Infrastructure.JsonConverters;
 
 namespace UtilityPaymentJournal.Common.Extensions
@@ -35,14 +37,21 @@ namespace UtilityPaymentJournal.Common.Extensions
                 options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
             });
 
-            // Регистрируем контроллеры API с кастомной настройкой сериализации JSON
+            // Локальная функция для единой настройки конвертеров дат
+            static void ConfigureCustomConverters(JsonSerializerOptions options)
+            {
+                options.Converters.Add(new UtcDateTimeJsonConverter());
+                options.Converters.Add(new NullableUtcDateTimeJsonConverter());
+            }
+
+            // 1. Настраиваем JSON для кэша (Redis)
+            var cacheJsonOptions = new CacheJsonOptions();
+            ConfigureCustomConverters(cacheJsonOptions.SerializerOptions);
+            services.AddSingleton(cacheJsonOptions);
+
+            // 2. Настраиваем JSON для контроллеров API
             services.AddControllers()
-                .AddJsonOptions(options =>
-                {
-                    // Подключаем кастомный конвертер для корректного отображения DateTime и DateTime?.
-                    options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
-                    options.JsonSerializerOptions.Converters.Add(new NullableUtcDateTimeJsonConverter());
-                });
+                .AddJsonOptions(options => ConfigureCustomConverters(options.JsonSerializerOptions));
 
             return services;
         }
