@@ -290,6 +290,109 @@ namespace UtilityPaymentJournal.Migrations
                     b.ToTable("complaints", "public");
                 });
 
+            modelBuilder.Entity("UtilityPaymentJournal.Infrastructure.EF.Entity.ComplaintBoard.ComplaintAssignment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("AssignedDepartment")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("ComplaintId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("DeadlineAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Urgency")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComplaintId")
+                        .IsUnique();
+
+                    b.ToTable("complaintassignments", "public");
+                });
+
+            modelBuilder.Entity("UtilityPaymentJournal.Infrastructure.EF.Entity.ComplaintBoard.ComplaintNotification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ComplaintId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComplaintId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("complaintnotifications", "public");
+                });
+
+            modelBuilder.Entity("UtilityPaymentJournal.Infrastructure.EF.Entity.ComplaintBoard.ComplaintStatusHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("ComplaintId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("FromStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<int>("ToStatus")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComplaintId");
+
+                    b.ToTable("complaintstatushistories", "public");
+                });
+
             modelBuilder.Entity("UtilityPaymentJournal.Infrastructure.EF.Entity.ElectricityReadings.ElectricityReading", b =>
                 {
                     b.Property<long>("Id")
@@ -408,7 +511,7 @@ namespace UtilityPaymentJournal.Migrations
                         new
                         {
                             Id = 1L,
-                            CreatedAt = new DateTime(2026, 9, 8, 18, 33, 48, 560, DateTimeKind.Utc).AddTicks(2513),
+                            CreatedAt = new DateTime(2026, 12, 24, 12, 1, 55, 921, DateTimeKind.Utc).AddTicks(3205),
                             IconClass = "bi bi-droplet-fill text-primary",
                             IsActive = true,
                             Name = "Водоснабжение"
@@ -416,7 +519,7 @@ namespace UtilityPaymentJournal.Migrations
                         new
                         {
                             Id = 2L,
-                            CreatedAt = new DateTime(2026, 9, 8, 18, 33, 48, 560, DateTimeKind.Utc).AddTicks(2515),
+                            CreatedAt = new DateTime(2026, 12, 24, 12, 1, 55, 921, DateTimeKind.Utc).AddTicks(3208),
                             IconClass = "bi bi-lightning-charge-fill text-warning",
                             IsActive = true,
                             Name = "Электроэнергия"
@@ -424,7 +527,7 @@ namespace UtilityPaymentJournal.Migrations
                         new
                         {
                             Id = 3L,
-                            CreatedAt = new DateTime(2026, 9, 8, 18, 33, 48, 560, DateTimeKind.Utc).AddTicks(2516),
+                            CreatedAt = new DateTime(2026, 12, 24, 12, 1, 55, 921, DateTimeKind.Utc).AddTicks(3209),
                             IconClass = "bi bi-sun-fill text-danger",
                             IsActive = true,
                             Name = "Отопление"
@@ -621,6 +724,47 @@ namespace UtilityPaymentJournal.Migrations
                     b.Navigation("User");
 
                     b.Navigation("Utility");
+                });
+
+            modelBuilder.Entity("UtilityPaymentJournal.Infrastructure.EF.Entity.ComplaintBoard.ComplaintAssignment", b =>
+                {
+                    b.HasOne("UtilityPaymentJournal.Infrastructure.EF.Entity.ComplaintBoard.Complaint", "Complaint")
+                        .WithMany()
+                        .HasForeignKey("ComplaintId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Complaint");
+                });
+
+            modelBuilder.Entity("UtilityPaymentJournal.Infrastructure.EF.Entity.ComplaintBoard.ComplaintNotification", b =>
+                {
+                    b.HasOne("UtilityPaymentJournal.Infrastructure.EF.Entity.ComplaintBoard.Complaint", "Complaint")
+                        .WithMany()
+                        .HasForeignKey("ComplaintId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("UtilityPaymentJournal.Infrastructure.EF.Entity.Authentication.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Complaint");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("UtilityPaymentJournal.Infrastructure.EF.Entity.ComplaintBoard.ComplaintStatusHistory", b =>
+                {
+                    b.HasOne("UtilityPaymentJournal.Infrastructure.EF.Entity.ComplaintBoard.Complaint", "Complaint")
+                        .WithMany()
+                        .HasForeignKey("ComplaintId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Complaint");
                 });
 
             modelBuilder.Entity("UtilityPaymentJournal.Infrastructure.EF.Entity.ElectricityReadings.ElectricityReading", b =>

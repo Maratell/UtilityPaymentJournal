@@ -16,6 +16,7 @@ builder.Services
     .AddCurrentUserContext()
     .AddDatabase(builder.Configuration)
     .AddRedisCaching(builder.Configuration)
+    .AddMessageBroker(builder.Configuration)
     .AddCustomAuth()
     .AddSwaggerDocumentation()
     .AddFeatureModules(builder.Configuration);

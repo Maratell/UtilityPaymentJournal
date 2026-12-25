@@ -9,6 +9,8 @@ services:
         condition: service_healthy 
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy 
     ports:                           
       - "${APP_PORT}:8080"
     environment:
@@ -17,6 +19,27 @@ services:
       - ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASSWORD};
       - ConnectionStrings__Redis=${REDIS_HOST}:6379  
       - Serilog__WriteTo__1__Args__configure__0__Args__serverUrl=http://seq_server:80
+      - RabbitMq__Host=${RABBITMQ_HOST}
+      - RabbitMq__Username=${RABBITMQ_USER}
+      - RabbitMq__Password=${RABBITMQ_PASSWORD}
+
+  utilitypaymentjournal.worker:
+    image: ${DOCKER_REGISTRY-}utilitypaymentjournal-worker
+    build:
+      context: .
+      dockerfile: UtilityPaymentJournal.Worker/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - DOTNET_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASSWORD};
+      - Serilog__WriteTo__1__Args__configure__0__Args__serverUrl=http://seq_server:80
+      - RabbitMq__Host=${RABBITMQ_HOST}
+      - RabbitMq__Username=${RABBITMQ_USER}
+      - RabbitMq__Password=${RABBITMQ_PASSWORD}
 
   db:
     image: postgres:15-alpine
@@ -70,6 +93,22 @@ services:
       - RI_REDIS_HOST=${REDIS_HOST}
       - RI_REDIS_PORT=6379
       - RI_REDIS_ALIAS=UtilityJournal-Redis    
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: utility_journal_rabbitmq
+    restart: always
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "${RABBITMQ_PORT}:5672"      
+      - "${RABBITMQ_UI_PORT}:15672"  
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   postgres_exporter:
     image: prometheuscommunity/postgres-exporter:latest

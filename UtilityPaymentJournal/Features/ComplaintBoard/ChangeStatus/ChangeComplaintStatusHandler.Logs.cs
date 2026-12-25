@@ -22,5 +22,11 @@ namespace UtilityPaymentJournal.Features.ComplaintBoard.ChangeStatus
             Level = LogLevel.Information,
             Message = "Статус жалобы с ID: {id} успешно изменен в БД на {newStatus}")]
         private static partial void LogComplaintStatusChangedInDb(ILogger<ChangeComplaintStatusHandler> logger, long id, ComplaintStatus newStatus);
+
+        [LoggerMessage(
+        EventId = 2508,
+        Level = LogLevel.Information,
+        Message = "Событие ComplaintStatusChangedEvent ({oldStatus} -> {newStatus}) отправлено в очередь для жалобы ID: {id}")]
+        private static partial void LogComplaintStatusChangedEventPublished(ILogger<ChangeComplaintStatusHandler> logger, long id, ComplaintStatus oldStatus, ComplaintStatus newStatus);
     }
 }

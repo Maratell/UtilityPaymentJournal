@@ -14,5 +14,11 @@ namespace UtilityPaymentJournal.Features.ComplaintBoard.Create
             Level = LogLevel.Information,
             Message = "Жалоба успешно сохранена в БД. Записи присвоен ID: {id}")]
         private static partial void LogComplaintCreatedInDb(ILogger<CreateComplaintHandler> logger, long id);
+
+        [LoggerMessage(
+        EventId = 2506,
+        Level = LogLevel.Information,
+        Message = "Событие ComplaintCreatedEvent отправлено в очередь сообщений для жалобы ID: {id}")]
+        private static partial void LogComplaintCreatedEventPublished(ILogger<CreateComplaintHandler> logger, long id);
     }
 }
