@@ -1,3 +1,4 @@
+[![.NET CI](https://github.com/Maratell/UtilityPaymentJournal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Maratell/UtilityPaymentJournal/actions/workflows/ci.yml)
 # UtilityPaymentJournal (Журнал учета коммунальных платежей и жалоб ЖКХ)
 
 Современное высокопроизводительное веб-приложение для ведения показаний приборов учета (воды, электроэнергии), управления жилыми объектами, поставщиками услуг, а также ведения жалоб на коммунальные услуги с использованием интерактивной Канбан-доски.
