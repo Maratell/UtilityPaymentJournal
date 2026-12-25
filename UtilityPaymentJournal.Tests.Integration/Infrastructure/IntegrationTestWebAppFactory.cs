@@ -5,11 +5,14 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Respawn;
 using System.Data.Common;
 using Testcontainers.PostgreSql;
+using Testcontainers.RabbitMq;
+using Testcontainers.Redis;
 using UtilityPaymentJournal.Infrastructure.EF.Context;
 using WebAppProgram = UtilityPaymentJournal.Program;
 
@@ -22,14 +25,20 @@ namespace UtilityPaymentJournal.Tests.Integration.Infrastructure
     /// </summary>
     public class IntegrationTestWebAppFactory : WebApplicationFactory<WebAppProgram>, IAsyncLifetime
     {
-        // Константа для схемы аутентификации, чтобы избежать магических строк в тестах и хандлере
-        public const string AuthenticationScheme = "TestAuth";
+        // Константы: схема аутентификации, параметры RabbitMq
+        public const string AuthenticationScheme = "TestAuth"; 
+        private const string RabbitMqUser = "Test_rabbitmq_user";
+        private const string RabbitMqPassword = "Test_rabbitmq_password";
+        private const int RabbitMqContainerPort = 5672;
 
-        // глобальные статические ресурсы — общие для абсолютно всех тестов в сессии
+        // Глобальные статические ресурсы — общие для абсолютно всех тестов в сессии
         private static readonly PostgreSqlContainer _dbContainer;
+        private static readonly RedisContainer _redisContainer;
+        private static readonly RabbitMqContainer _rabbitMqContainer;
         private static readonly DbConnection _dbConnection = null!;
         private static readonly Respawner _respawner = null!;
         private static readonly string _connectionString = null!;
+        private static readonly string _redisConnectionString = null!;
 
         // Клиент для отправки HTTP-запросов в контроллеры. Инициализируется один раз при старте фабрики.
         public HttpClient HttpClient { get; private set; } = default!;
@@ -54,19 +63,32 @@ namespace UtilityPaymentJournal.Tests.Integration.Infrastructure
         /// </remarks>
         static IntegrationTestWebAppFactory()
         {
-            // 1. Конфигурируем изолированный Docker-контейнер PostgreSQL для тестов
+            // 1. Конфигурируем изолированные Docker-контейнеры PostgreSQL, Redis, RabbitMQ для тестов
             _dbContainer = new PostgreSqlBuilder("postgres:16-alpine")
                 .WithDatabase("utility_payment_journal_integration_test")
                 .WithUsername("postgres")
                 .WithPassword("postgres")
                 .Build();
 
-            // Синхронно запускаем контейнер. В статическом конструкторе нельзя использовать await,
-            // поэтому применяем GetAwaiter().GetResult(). Это безопасно, так как поток здесь один.
-            _dbContainer.StartAsync().GetAwaiter().GetResult();
-            _connectionString = _dbContainer.GetConnectionString();
+            _redisContainer = new RedisBuilder("redis:7-alpine").Build();
 
-            // 2. Изолированно накатываем миграции EF Core ДО старта самого веб-сервера.
+            _rabbitMqContainer = new RabbitMqBuilder("rabbitmq:3-alpine")
+                .WithUsername(RabbitMqUser)
+                .WithPassword(RabbitMqPassword)
+                .Build();
+
+            // 2. Синхронно запускаем контейнеры. В статическом конструкторе нельзя использовать await,
+            // поэтому применяем GetAwaiter().GetResult(). Это безопасно, так как поток здесь один.
+            Task.WhenAll(
+                _dbContainer.StartAsync(),
+                _redisContainer.StartAsync(),
+                _rabbitMqContainer.StartAsync()
+            ).GetAwaiter().GetResult();
+
+            _connectionString = _dbContainer.GetConnectionString();
+            _redisConnectionString = _redisContainer.GetConnectionString();
+
+            // 3. Изолированно накатываем миграции EF Core ДО старта самого веб-сервера.
             // Это гарантирует, что к моменту первого HTTP-запроса структура БД будет полностью готова.
             var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
             optionsBuilder.UseNpgsql(_connectionString);
@@ -76,7 +98,7 @@ namespace UtilityPaymentJournal.Tests.Integration.Infrastructure
                 dbContext.Database.MigrateAsync().GetAwaiter().GetResult();
             }
 
-            // 3. Открываем постоянное соединение и настраиваем Respawn для мгновенного сброса данных
+            // 4. Открываем постоянное соединение и настраиваем Respawn для мгновенного сброса данных
             _dbConnection = new NpgsqlConnection(_connectionString);
             _dbConnection.OpenAsync().GetAwaiter().GetResult();
 
@@ -86,11 +108,15 @@ namespace UtilityPaymentJournal.Tests.Integration.Infrastructure
                 SchemasToInclude = new[] { "public" } // Сбрасываем только таблицы в схеме public
             }).GetAwaiter().GetResult();
 
-            // Регистрируем глобальный хук очистки при ОСТАНОВКЕ ВСЕГО процесса тестов (AppDomain)
+            // 5. Регистрируем глобальный хук очистки тейнеров при ОСТАНОВКЕ ВСЕГО процесса тестов (AppDomain)
             AppDomain.CurrentDomain.ProcessExit += (s, e) =>
             {
                 _dbConnection.Dispose();
-                _dbContainer.DisposeAsync().GetAwaiter().GetResult();
+                Task.WhenAll(
+                    _dbContainer.DisposeAsync().AsTask(),
+                    _redisContainer.DisposeAsync().AsTask(),
+                    _rabbitMqContainer.DisposeAsync().AsTask()
+                ).GetAwaiter().GetResult();
             };
         }
 
@@ -114,7 +140,14 @@ namespace UtilityPaymentJournal.Tests.Integration.Infrastructure
             // 3. Настроить жесткую Retention Policy (политику удержания данных) на 1 час в самом интерфейсе Seq.
             builder.UseEnvironment("IntegrationTesting");
 
-            // Используем ConfigureTestServices, чтобы наши подмены гарантированно регистрировались ПОСЛЕ основного кода приложения
+            // Сперва передаем настройки через UseSetting — они попадают в builder.Configuration ДО выполнения Program.cs
+            builder.UseSetting("ConnectionStrings:Redis", _redisContainer.GetConnectionString());
+            builder.UseSetting("RabbitMq:Host", _rabbitMqContainer.Hostname);
+            builder.UseSetting("RabbitMq:Port", _rabbitMqContainer.GetMappedPublicPort(RabbitMqContainerPort).ToString());
+            builder.UseSetting("RabbitMq:Username", RabbitMqUser);
+            builder.UseSetting("RabbitMq:Password", RabbitMqPassword);
+
+            // Затем подменяем сервисы в DI контейнере
             builder.ConfigureTestServices(services =>
             {
                 // 1. ПОДМЕНА DBCONTEXT: Удаляем конфигурацию боевой БД и регистрируем тестовую (из Docker)

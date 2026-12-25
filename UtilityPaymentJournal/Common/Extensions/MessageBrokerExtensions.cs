@@ -26,6 +26,11 @@ namespace UtilityPaymentJournal.Common.Extensions
             string password = configuration["RabbitMq:Password"]
                 ?? throw new InvalidOperationException("Параметр 'RabbitMq:Password' не найден в конфигурации.");
 
+            // Читаем порт из конфигурации, если он задан (нужно для Testcontainers), иначе берем стандартный 5672
+            ushort port = ushort.TryParse(configuration["RabbitMq:Port"], out var parsedPort)
+                ? parsedPort
+                : (ushort)5672;
+
             services.AddMassTransit(busConfigurator =>
             {
                 // Именуем конечные точки в стиле kebab-case (например, complaint-created)
@@ -33,7 +38,7 @@ namespace UtilityPaymentJournal.Common.Extensions
 
                 busConfigurator.UsingRabbitMq((context, cfg) =>
                 {
-                    cfg.Host(host, "/", h =>
+                    cfg.Host(host, port, "/", h =>
                     {
                         h.Username(username);
                         h.Password(password);
